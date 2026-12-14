@@ -988,7 +988,16 @@ async function openSink(type, ext) {
   };
 }
 
+// A second press while a recording is still getting going is ignored, so one
+// press never leaves two files behind.
+let recStarting = false;
 async function recStart() {
+  if (recStarting) return;
+  recStarting = true;
+  try { await recBegin(); } finally { recStarting = false; }
+}
+
+async function recBegin() {
   if (recorder || !stream) return;
   const type = recordingType();
   if (!type) { toast('This browser cannot record video.'); return; }
@@ -1022,7 +1031,7 @@ function recStop() {
   if (rec.state !== 'inactive') rec.stop();
   showRec();
 }
-function toggleRec() { if (recorder) recStop(); else recStart(); }
+function toggleRec() { if (recorder) recStop(); else if (!recStarting) recStart(); }
 
 function showRec() {
   const on = Boolean(recorder);
