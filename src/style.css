@@ -1,0 +1,241 @@
+/* Looped design system (brand.looped.sh): paper and ink in Day and Night,
+   Work Sans for content, Space Mono for labels, fine rules, small radii. */
+@font-face { font-family: "Work Sans"; src: url("/fonts/WorkSans-Variable.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Space Mono"; src: url("/fonts/SpaceMono-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Space Mono"; src: url("/fonts/SpaceMono-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+
+:root {
+  color-scheme: light dark;
+  --paper: #FBFBF9; --raised: #FFFFFF; --shade: #F0F0EC;
+  --ink: #17181B; --ink-2: #5B5F66; --ink-3: #70757C;
+  --rule: #E3E3DE; --rule-strong: #C9C9C2;
+  --accent: #6554C0; --accent-dark: #443786; --accent-wash: #EEEBF7; --accent-fill: #6554C0; --accent-text: #FFFFFF;
+  --oxblood: #A8322C; --oxblood-dark: #571F1C;
+  --sans: "Work Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mono: "Space Mono", ui-monospace, Menlo, monospace;
+  --control-h: 30px;
+  --radius: 3px;
+  --panel-w: 228px;
+  /* The picture and the things drawn on it keep one look in both themes. */
+  --guide: #B4A3ED;
+  --night-paper: #0F1013;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0F1013; --raised: #191A1E; --shade: #24252B;
+    --ink: #E6E3DC; --ink-2: #A5A29A; --ink-3: #9A978F;
+    --rule: #2C2D32; --rule-strong: #54555D;
+    --accent: #B4A3ED; --accent-dark: #493494; --accent-wash: #2A243B; --accent-fill: #7358D6;
+    --oxblood: #E8776E;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: var(--paper); color: var(--ink);
+  font: 13px/1.35 var(--sans); overflow: hidden; overscroll-behavior: none; }
+.ic { width: 16px; height: 16px; fill: currentColor; display: block; }
+
+/* ---- Layout: picture in the middle, controls left, right and below ---- */
+/* The picture fills the window; the panels float over it, translucent, so it
+   shows through. --l and --r are how much of each side a panel covers. */
+#app { position: fixed; inset: 0; --bar-h: 51px; --l: var(--panel-w); --r: var(--panel-w);
+  --glass: color-mix(in srgb, var(--paper) 68%, transparent); }
+body.native #app { border-top: 1px solid var(--rule); }
+body.no-left #app { --l: 0px; }
+body.no-right #app { --r: 0px; }
+#view { position: absolute; inset: 0; overflow: hidden; background: #000; }
+#left, #right, #bar { position: absolute; z-index: 2; background: var(--glass);
+  backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3); }
+#left { left: 0; top: 0; bottom: var(--bar-h); width: var(--panel-w); border-right: 1px solid var(--rule); }
+#right { right: 0; top: 0; bottom: var(--bar-h); width: var(--panel-w); border-left: 1px solid var(--rule); }
+#bar { left: 0; right: 0; bottom: 0; height: var(--bar-h); display: grid; grid-template-columns: 1fr auto 1fr;
+  align-items: center; gap: 12px; padding: 0 14px; border-top: 1px solid var(--rule); }
+.panel { overflow-y: auto; }
+.panel section { display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 16px; border-bottom: 1px solid var(--rule); }
+.panel h2, .panel label { margin: 0; font: 400 10px/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+.panel h2 { margin-bottom: 2px; }
+.panel label { margin-top: 2px; }
+.panel select, .panel section > button { width: 100%; }
+.inline { display: flex; align-items: center; gap: 8px; }
+.inline.centre { justify-content: center; }
+.inline.end { justify-content: flex-end; }
+
+/* Either side panel can be put away, and each group in a panel folds under its heading. */
+body.no-left #left, body.no-right #right { display: none; }
+.ic.flip { transform: scaleX(-1); }
+#bar button.square[aria-pressed="true"] { background: transparent; border-color: var(--rule-strong); color: var(--ink); }
+#bar button.square[aria-pressed="false"] { color: var(--ink-3); }
+.panel h2 { display: flex; align-items: center; justify-content: space-between; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.panel h2::after { content: ""; width: 6px; height: 6px; margin-right: 3px; border-right: 1px solid var(--ink-3); border-bottom: 1px solid var(--ink-3);
+  transform: translateY(-2px) rotate(45deg); transition: transform .12s ease; }
+.panel h2:hover { color: var(--ink); }
+.panel h2:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.panel section.closed { padding-bottom: 14px; }
+.panel section.closed h2 { margin-bottom: 0; }
+.panel section.closed h2::after { transform: rotate(-45deg); }
+.panel section.closed > :not(h2) { display: none !important; }
+
+/* Hide controls: the picture takes the whole window. */
+body.clean #app { --l: 0px; --r: 0px; }
+body.clean #left, body.clean #right, body.clean #bar { display: none; }
+#btnShow { position: absolute; z-index: 2; left: 50%; bottom: 16px; transform: translateX(-50%); display: none;
+  background: var(--raised); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); transition: opacity .25s; }
+body.clean #btnShow { display: block; }
+body.clean.idle #btnShow { opacity: 0; pointer-events: none; }
+body.clean.idle #view { cursor: none; }
+
+/* ---- Controls ---- */
+select, button { height: var(--control-h); padding: 0 11px; border-radius: var(--radius);
+  border: 1px solid var(--rule-strong); background: transparent; color: var(--ink);
+  font: 500 13px/1 var(--sans); cursor: pointer; }
+select { font-weight: 400; min-width: 0; text-overflow: ellipsis; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+button:hover, select:hover { background: var(--shade); }
+button:disabled { opacity: .45; cursor: default; }
+select:focus-visible, button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-wash); }
+button.square { width: var(--control-h); padding: 0; flex: none; }
+.sep { width: 1px; height: 18px; background: var(--rule-strong); }
+
+/* The one filled action in a view, with the brand's hard lower edge. */
+button.primary { border-color: transparent; background: var(--accent-fill); color: var(--accent-text);
+  box-shadow: 0 2px 0 var(--accent-dark); min-width: 96px; }
+button.primary:hover { background: var(--accent-fill); filter: brightness(1.06); }
+button.primary:active { transform: translateY(1px); box-shadow: 0 1px 0 var(--accent-dark); }
+#btnRec.on { background: #A8322C; box-shadow: 0 2px 0 var(--oxblood-dark); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { button.primary:active { transform: none; } }
+
+/* A setting that is on or off: its name on the left, a switch on the right. */
+button.switch { justify-content: space-between; padding: 0; border: 0; background: transparent; color: var(--ink);
+  font-weight: 400; height: 26px; }
+button.switch:hover { background: transparent; }
+button.switch::after { content: ""; flex: none; width: 30px; height: 18px; border-radius: 9px;
+  border: 1px solid var(--rule-strong); background: var(--shade);
+  background-image: radial-gradient(circle at 8px 50%, var(--ink-3) 0 5.5px, transparent 6px);
+  transition: background-color .12s ease, border-color .12s ease; }
+button.switch[aria-pressed="true"] { color: var(--ink); background: transparent; }
+button.switch[aria-pressed="true"]::after { background-color: var(--accent-fill); border-color: var(--accent-fill);
+  background-image: radial-gradient(circle at 20px 50%, #fff 0 5.5px, transparent 6px); }
+
+#stats { font: 400 11px/1.4 var(--mono); color: var(--ink-3); font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+#bar > .inline { min-width: 0; }
+
+/* ---- The picture ---- */
+#stage { position: absolute; inset: 0; }
+video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: none; }
+video.mirror, #gl.mirror { transform: scaleX(-1); }
+
+/* Sits exactly over the visible picture, so guides ignore the letterbox bars. */
+#overlay { position: absolute; pointer-events: none; overflow: hidden; }
+#thirds { position: absolute; inset: 0; display: none;
+  background:
+    linear-gradient(to right, transparent calc(33.333% - 0.5px), rgba(255,255,255,.55) calc(33.333% - 0.5px), rgba(255,255,255,.55) calc(33.333% + 0.5px), transparent calc(33.333% + 0.5px),
+      transparent calc(66.666% - 0.5px), rgba(255,255,255,.55) calc(66.666% - 0.5px), rgba(255,255,255,.55) calc(66.666% + 0.5px), transparent calc(66.666% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(33.333% - 0.5px), rgba(255,255,255,.55) calc(33.333% - 0.5px), rgba(255,255,255,.55) calc(33.333% + 0.5px), transparent calc(33.333% + 0.5px),
+      transparent calc(66.666% - 0.5px), rgba(255,255,255,.55) calc(66.666% - 0.5px), rgba(255,255,255,.55) calc(66.666% + 0.5px), transparent calc(66.666% + 0.5px));
+}
+#crop { position: absolute; display: none; border: 1px solid var(--guide);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.6); }
+/* App overlays: where the app's own buttons and text sit on top of a 9:16 video. */
+#social { position: absolute; inset: 0; display: none; }
+#social .zone { position: absolute; background: rgba(232, 119, 110, 0.18); }
+#social .safe { position: absolute; border: 1px dashed var(--guide); border-radius: 4px; }
+#social .ui { position: absolute; background: rgba(255, 255, 255, 0.72); box-shadow: 0 0 3px rgba(0, 0, 0, 0.5); }
+#social .ui.dim { background: rgba(255, 255, 255, 0.4); }
+#social .label { position: absolute; left: 0; right: 0; text-align: center; color: var(--guide);
+  font: 400 10px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; text-shadow: 0 1px 2px #000; }
+#social img { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+#centre { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; display: none;
+  background:
+    linear-gradient(rgba(255,255,255,.8), rgba(255,255,255,.8)) center / 100% 1px no-repeat,
+    linear-gradient(rgba(255,255,255,.8), rgba(255,255,255,.8)) center / 1px 100% no-repeat; }
+
+body.has-gimbal #stage { cursor: grab; }
+body.has-gimbal.dragging #stage { cursor: grabbing; }
+body.drop #stage { outline: 2px dashed var(--guide); outline-offset: -10px; }
+
+/* Things shown over the picture sit on Night paper in both themes. */
+#rec { position: absolute; top: 12px; left: calc(var(--l) + 12px); display: none; padding: 4px 9px; border-radius: var(--radius);
+  background: #A8322C; color: #fff; font: 700 11px/1.4 var(--mono); letter-spacing: .08em; font-variant-numeric: tabular-nums; }
+body.recording #rec { display: block; }
+#toast { position: absolute; z-index: 3; top: 12px; left: 50%; transform: translateX(-50%); display: none; padding: 7px 12px;
+  border-radius: var(--radius); background: var(--raised); border: 1px solid var(--rule-strong); color: var(--ink);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); max-width: calc(100% - 24px); }
+#countdown { position: absolute; inset: 0; display: none; place-items: center; pointer-events: none;
+  font: 300 min(34vh, 30vw)/1 var(--sans); color: #fff; text-shadow: 0 4px 30px rgba(0, 0, 0, 0.7);
+  font-variant-numeric: tabular-nums; }
+#countdown.show { display: grid; }
+#message { position: absolute; inset: 0; display: none; place-items: center; text-align: center; padding: 24px;
+  background: var(--night-paper); color: #E6E3DC; }
+#message.show { display: grid; }
+#message div { max-width: 460px; }
+#message h1 { font-size: 22px; font-weight: 500; letter-spacing: -0.4px; margin: 0 0 8px; }
+#message p { color: #A5A29A; margin: 0 0 16px; font-size: 14px; line-height: 1.5; }
+#message button { color: #E6E3DC; border-color: #54555D; }
+#message button:hover { background: #24252B; }
+
+/* ---- Scopes ---- */
+#scopes { display: none; flex-direction: column; gap: 8px; padding: 8px; border-radius: var(--radius);
+  background: color-mix(in srgb, var(--night-paper) 78%, transparent); border: 1px solid var(--rule); }
+#scopes canvas { display: block; width: 100%; }
+#hist { aspect-ratio: 256 / 100; }
+#meterCanvas { aspect-ratio: 256 / 30; }
+#meterNote { color: #A5A29A; font-size: 11px; }
+#meterNote:empty { display: none; }
+
+/* ---- Gimbal ---- */
+body:not(.has-gimbal) .gimbal { display: none !important; }
+#pad { display: grid; gap: 4px; justify-content: center;
+  grid-template: "a up b" 40px "left centre right" 40px "c down d" 40px / 40px 40px 40px; }
+#pad button { width: 40px; height: 40px; padding: 0; touch-action: none; }
+#pad button:active { background: var(--accent-wash); border-color: var(--accent); color: var(--accent); }
+#pad .ic { width: 18px; height: 18px; }
+#padUp { grid-area: up; } #padLeft { grid-area: left; } #padCentre { grid-area: centre; }
+#padRight { grid-area: right; } #padDown { grid-area: down; }
+.gimbal .inline { justify-content: center; }
+#zoomVal { min-width: 44px; text-align: center; color: var(--ink-2); font: 400 11px/1 var(--mono); font-variant-numeric: tabular-nums; }
+
+/* ---- Teleprompter: a band at the top of the picture, close to where the eye rests ---- */
+#prompter { position: absolute; top: 0; left: 50%; transform: translateX(-50%); display: none;
+  width: min(880px, calc(100% - var(--l) - var(--r) - 32px)); left: calc(50% + (var(--l) - var(--r)) / 2); height: 44%; min-height: 220px; color-scheme: dark;
+  --ink: #E6E3DC; --ink-2: #A5A29A; --rule-strong: #54555D; --shade: #24252B; --accent: #B4A3ED; --accent-wash: #2A243B;
+  background: rgba(15, 16, 19, 0.82); border: 1px solid #2C2D32; border-top: 0; border-radius: 0 0 4px 4px; color: var(--ink); }
+body.prompting #prompter { display: block; }
+#promptView { position: absolute; inset: 0 0 50px 0; overflow: hidden; /* room for the controls below */
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 72%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 72%, transparent); }
+#promptText { position: absolute; left: 0; right: 0; top: 0; padding: 0 34px; white-space: pre-wrap;
+  text-align: center; font-weight: 500; line-height: 1.38; color: #fff; will-change: transform; }
+#promptText .said { color: rgba(255, 255, 255, 0.38); }
+#promptText:empty::before { content: "No script yet. Choose Edit script."; color: var(--ink-2); font-weight: 400; }
+/* The line being read sits a third of the way down. */
+#promptLine { position: absolute; left: 8px; right: 8px; top: 33%; height: 0; pointer-events: none;
+  border-top: 1px solid rgba(180, 163, 237, 0.5); }
+#promptLine::before, #promptLine::after { content: ""; position: absolute; top: -6px; border: 6px solid transparent; }
+#promptLine::before { left: 0; border-left-color: var(--guide); }
+#promptLine::after { right: 0; border-right-color: var(--guide); }
+#promptBar { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; gap: 8px; align-items: center;
+  justify-content: center; flex-wrap: wrap; transition: opacity .25s; }
+body.idle #promptBar { opacity: 0; pointer-events: none; }
+#pSpeed { min-width: 26px; text-align: center; color: var(--ink-2); font: 400 11px/1 var(--mono); font-variant-numeric: tabular-nums; }
+
+/* ---- Script dialog ---- */
+dialog { width: min(680px, calc(100vw - 40px)); padding: 20px; border-radius: 4px; border: 1px solid var(--rule-strong);
+  background: var(--raised); color: var(--ink); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3); }
+dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+dialog h1 { margin: 0 0 12px; font-size: 18px; font-weight: 500; letter-spacing: -0.3px; }
+dialog textarea { width: 100%; height: 46vh; padding: 12px; border-radius: 2px; border: 1px solid var(--rule-strong);
+  background: var(--paper); color: var(--ink); font: 400 15px/1.5 var(--sans); resize: vertical; }
+dialog .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+
+/* Narrow windows: the side panels slim down before the picture gets too small. */
+@media (max-width: 980px) { :root { --panel-w: 196px; } }
+
+/* The virtual camera exists only in the Mac app, and only in a build that carries it. */
+#vcamSection { display: none; }
+body.has-vcam #vcamSection { display: flex; }
+.note { color: var(--ink-2); font-size: 11px; line-height: 1.4; }
+.note:empty { display: none; }

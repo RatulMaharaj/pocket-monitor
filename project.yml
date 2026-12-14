@@ -1,0 +1,86 @@
+name: PocketMonitor
+options:
+  bundleIdPrefix: com.ratulmaharaj
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+targets:
+  PocketMonitor:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/PocketMonitor
+      - path: Resources/AppIcon.icns
+        optional: true
+        buildPhase: resources
+      - path: Resources/Assets.xcassets
+        buildPhase: resources
+      # The interface, built by `pnpm build`, served to the monitor window by
+      # the app's local server.
+      - path: dist
+        type: folder
+        buildPhase: resources
+    dependencies:
+      # The virtual camera, which macOS loads from inside the app.
+      - target: PocketMonitorCamera
+        embed: true
+      # The USB helper that moves the gimbal, placed beside the app's own program.
+      - target: gimbal
+        embed: true
+        copy:
+          destination: executables
+    settings:
+      base:
+        PRODUCT_NAME: PocketMonitor
+        PRODUCT_BUNDLE_IDENTIFIER: com.ratulmaharaj.pocketmonitor
+        INFOPLIST_FILE: Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        # scripts/build-app.sh sets POCKET_ENTITLEMENTS when a developer team signs the build.
+        POCKET_ENTITLEMENTS: PocketMonitor
+        CODE_SIGN_ENTITLEMENTS: Resources/$(POCKET_ENTITLEMENTS).entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        # Signed separately by scripts/build-app.sh.
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: ""
+
+  PocketMonitorCamera:
+    type: system-extension
+    platform: macOS
+    sources:
+      - path: Sources/CameraExtension
+    settings:
+      base:
+        PRODUCT_NAME: com.ratulmaharaj.pocketmonitor.camera
+        PRODUCT_BUNDLE_IDENTIFIER: com.ratulmaharaj.pocketmonitor.camera
+        INFOPLIST_FILE: Resources/CameraExtension-Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Resources/CameraExtension.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        SWIFT_VERSION: "5.0"
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: ""
+        SKIP_INSTALL: YES
+    dependencies:
+      - sdk: CoreMediaIO.framework
+
+  gimbal:
+    type: tool
+    platform: macOS
+    sources:
+      - path: native/gimbal.c
+    settings:
+      base:
+        PRODUCT_NAME: gimbal
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: ""
+        SKIP_INSTALL: YES
+    dependencies:
+      - sdk: IOKit.framework
+      - sdk: CoreFoundation.framework

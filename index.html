@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Monitor</title>
+<meta name="description" content="Monitor a camera on a bigger screen in your browser: LUT preview, guides, histogram, mic levels and a teleprompter.">
+<meta name="theme-color" content="#0F1013">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+</head>
+<body>
+<!-- Icons: Phosphor (light), MIT licence. -->
+<div id="app">
+
+<aside id="left" class="panel" aria-label="Picture">
+  <section data-key="camera">
+    <h2>Camera</h2>
+    <select id="device" title="Camera"></select>
+    <select id="quality" title="Preview resolution">
+      <option value="2160">4K</option>
+      <option value="1080">1080p</option>
+      <option value="720">720p</option>
+    </select>
+  </section>
+  <section data-key="framing">
+    <h2>Framing</h2>
+    <select id="guide" title="Crop guide (C)">
+      <option value="">No crop guide</option>
+      <option value="0.5625">9:16</option>
+      <option value="0.8">4:5</option>
+      <option value="1">1:1</option>
+      <option value="2.39">2.39:1</option>
+      <option value="tiktok">TikTok overlay</option>
+      <option value="reels">Instagram Reels overlay</option>
+      <option value="image">Your overlay image</option>
+      <option value="__img">Load overlay image…</option>
+    </select>
+    <button id="btnThirds" class="switch" aria-pressed="false" title="Rule of thirds (G)">Grid</button>
+    <button id="btnCentre" class="switch" aria-pressed="false" title="Centre mark (X)">Centre mark</button>
+    <button id="btnMirror" class="switch" aria-pressed="false" title="Mirror (M)">Mirror</button>
+  </section>
+  <section data-key="lut">
+    <h2>LUT</h2>
+    <button id="btnLut" class="switch" aria-pressed="false" title="Preview LUT on or off (L)">Preview LUT</button>
+    <label for="lutInSel">Conversion</label>
+    <select id="lutInSel" class="lut" title="Conversion LUT, applied first (for example D-Log M to Rec.709)"></select>
+    <label for="lutSel">Look</label>
+    <select id="lutSel" class="lut" title="Look LUT, applied second ([ and ] step through them)"></select>
+  </section>
+</aside>
+
+<main id="view">
+  <div id="stage">
+    <video id="video" autoplay playsinline muted></video>
+    <canvas id="gl"></canvas>
+    <div id="overlay"><div id="crop"><div id="social"></div></div><div id="thirds"></div><div id="centre"></div></div>
+  </div>
+  <div id="rec" role="status"></div>
+  <div id="toast" role="status"></div>
+  <div id="countdown" aria-live="assertive"></div>
+  <div id="message"><div>
+    <h1 id="msgTitle"></h1>
+    <p id="msgBody"></p>
+    <button id="retry">Try again</button>
+  </div></div>
+  <div id="prompter">
+    <div id="promptView"><div id="promptText"></div></div>
+    <div id="promptLine"></div>
+    <div id="promptBar">
+      <button id="pPlay" title="Start or pause (Space)">Start</button>
+      <button id="pRestart" title="Back to the top">Restart</button>
+      <span class="sep"></span>
+      <button id="pSlower" class="square" title="Slower" aria-label="Slower"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><path d="M222,128a6,6,0,0,1-6,6H40a6,6,0,0,1,0-12H216A6,6,0,0,1,222,128Z"/></svg></button>
+      <span id="pSpeed" title="Scroll speed"></span>
+      <button id="pFaster" class="square" title="Faster" aria-label="Faster"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><path d="M222,128a6,6,0,0,1-6,6H134v82a6,6,0,0,1-12,0V134H40a6,6,0,0,1,0-12h82V40a6,6,0,0,1,12,0v82h82A6,6,0,0,1,222,128Z"/></svg></button>
+      <span class="sep"></span>
+      <button id="pSmaller" title="Smaller text">A−</button>
+      <button id="pBigger" title="Larger text">A+</button>
+      <span class="sep"></span>
+      <button id="pFollow" aria-pressed="false" title="Scroll as you speak instead of at a fixed speed">Follow voice</button>
+      <button id="pEdit" title="Write or paste the script">Edit script</button>
+    </div>
+  </div>
+  <button id="btnShow" title="Show the controls (Tab)">Show controls</button>
+</main>
+
+<aside id="right" class="panel" aria-label="Tools">
+  <section data-key="scopes">
+    <h2>Scopes</h2>
+    <button id="btnHist" class="switch" aria-pressed="false" title="Histogram (H)">Histogram</button>
+    <button id="btnAudio" class="switch" aria-pressed="false" title="Mic levels (A)">Mic levels</button>
+    <div id="scopes">
+      <canvas id="hist" width="256" height="100" title="Histogram of the camera feed, before any LUT"></canvas>
+      <div id="meter" title="Sound the camera is sending over USB">
+        <canvas id="meterCanvas" width="256" height="30"></canvas>
+        <div id="meterNote"></div>
+      </div>
+    </div>
+  </section>
+  <section class="gimbal" data-key="gimbal">
+    <h2>Gimbal</h2>
+    <div id="pad" aria-label="Gimbal">
+      <button id="padUp" title="Tilt up (Up arrow)" aria-label="Tilt up"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><path d="M212.24,164.24a6,6,0,0,1-8.48,0L128,88.49,52.24,164.24a6,6,0,0,1-8.48-8.48l80-80a6,6,0,0,1,8.48,0l80,80A6,6,0,0,1,212.24,164.24Z"/></svg></button>
+      <button id="padLeft" title="Pan left (Left arrow)" aria-label="Pan left"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><path d="M164.24,203.76a6,6,0,1,1-8.48,8.48l-80-80a6,6,0,0,1,0-8.48l80-80a6,6,0,0,1,8.48,8.48L88.49,128Z"/></svg></button>
+      <button id="padCentre" title="Recentre the gimbal (0)" aria-label="Recentre"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><path d="M128,26A102,102,0,1,0,230,128,102.12,102.12,0,0,0,128,26Zm6,191.8V184a6,6,0,0,0-12,0v33.8A90.15,90.15,0,0,1,38.2,134H72a6,6,0,0,0,0-12H38.2A90.15,90.15,0,0,1,122,38.2V72a6,6,0,0,0,12,0V38.2A90.15,90.15,0,0,1,217.8,122H184a6,6,0,0,0,0,12h33.8A90.15,90.15,0,0,1,134,217.8Z"/></svg></button>
+      <button id="padRight" title="Pan right (Right arrow)" aria-label="Pan right"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><path d="M180.24,132.24l-80,80a6,6,0,0,1-8.48-8.48L167.51,128,91.76,52.24a6,6,0,0,1,8.48-8.48l80,80A6,6,0,0,1,180.24,132.24Z"/></svg></button>
+      <button id="padDown" title="Tilt down (Down arrow)" aria-label="Tilt down"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><path d="M212.24,100.24l-80,80a6,6,0,0,1-8.48,0l-80-80a6,6,0,0,1,8.48-8.48L128,167.51l75.76-75.75a6,6,0,0,1,8.48,8.48Z"/></svg></button>
+    </div>
+    <div class="inline">
+      <button id="btnZoomOut" class="square" title="Zoom out (-)" aria-label="Zoom out"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><path d="M222,128a6,6,0,0,1-6,6H40a6,6,0,0,1,0-12H216A6,6,0,0,1,222,128Z"/></svg></button>
+      <span id="zoomVal" title="Camera zoom">1.0×</span>
+      <button id="btnZoomIn" class="square" title="Zoom in (+)" aria-label="Zoom in"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><path d="M222,128a6,6,0,0,1-6,6H134v82a6,6,0,0,1-12,0V134H40a6,6,0,0,1,0-12h82V40a6,6,0,0,1,12,0v82h82A6,6,0,0,1,222,128Z"/></svg></button>
+    </div>
+    <button id="btnRecentre" title="Recentre the gimbal (0)">Recentre</button>
+  </section>
+  <section data-key="output" class="native-only" id="vcamSection">
+    <h2>Output</h2>
+    <button id="btnVcam" class="switch" aria-pressed="false" title="Show this picture, with its LUT, as a camera in other apps">Virtual camera</button>
+    <div id="vcamNote" class="note"></div>
+  </section>
+  <section data-key="prompter">
+    <h2>Prompter</h2>
+    <button id="btnPrompter" class="switch" aria-pressed="false" title="Teleprompter (P)">Teleprompter</button>
+  </section>
+</aside>
+
+<footer id="bar">
+  <div class="inline">
+    <button id="btnLeft" class="square" aria-pressed="true" title="Show or hide the left panel (1)" aria-label="Left panel"><svg class="ic" viewBox="0 0 256 256" aria-hidden="true"><path d="M216,42H40A14,14,0,0,0,26,56V200a14,14,0,0,0,14,14H216a14,14,0,0,0,14-14V56A14,14,0,0,0,216,42ZM38,200V56a2,2,0,0,1,2-2H82V202H40A2,2,0,0,1,38,200Zm180,0a2,2,0,0,1-2,2H94V54H216a2,2,0,0,1,2,2Z"/></svg></button>
+    <div id="stats"></div>
+  </div>
+  <div class="inline centre">
+    <button id="btnRec" class="primary" title="Record the preview to this Mac (R)">Record</button>
+    <button id="btnShot" title="Save a screenshot (S)">Screenshot</button>
+    <select id="shotTimer" title="Screenshot timer">
+      <option value="0">No timer</option>
+      <option value="3">3 s</option>
+      <option value="5">5 s</option>
+      <option value="10">10 s</option>
+    </select>
+  </div>
+  <div class="inline end">
+    <button id="btnClean" title="Hide the controls (Tab)">Hide controls</button>
+    <button id="btnFull" title="Full screen (F)">Full screen</button>
+    <button id="btnRight" class="square" aria-pressed="true" title="Show or hide the right panel (2)" aria-label="Right panel"><svg class="ic flip" viewBox="0 0 256 256" aria-hidden="true"><path d="M216,42H40A14,14,0,0,0,26,56V200a14,14,0,0,0,14,14H216a14,14,0,0,0,14-14V56A14,14,0,0,0,216,42ZM38,200V56a2,2,0,0,1,2-2H82V202H40A2,2,0,0,1,38,200Zm180,0a2,2,0,0,1-2,2H94V54H216a2,2,0,0,1,2,2Z"/></svg></button>
+  </div>
+</footer>
+
+</div>
+
+<input id="lutFile" type="file" accept=".cube" hidden>
+<input id="imgFile" type="file" accept="image/*" hidden>
+<dialog id="scriptDlg">
+  <h1>Script</h1>
+  <textarea id="scriptText" placeholder="Paste or type what you want to read."></textarea>
+  <div class="actions">
+    <button id="scriptCancel">Cancel</button>
+    <button id="scriptSave" class="primary">Save</button>
+  </div>
+</dialog>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
