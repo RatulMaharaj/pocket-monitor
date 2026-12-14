@@ -78,6 +78,8 @@ targets:
     settings:
       base:
         PRODUCT_NAME: gimbal
+        # Apple will not notarise an app whose helper lacks the hardened runtime.
+        ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: ""
         SKIP_INSTALL: YES

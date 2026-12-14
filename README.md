@@ -30,7 +30,7 @@ Gimbal control is written for the Pocket 3 specifically. Any other webcam will s
 
 ## Installing
 
-Download the latest `PocketMonitor-x.y.z.dmg` from the [releases page](https://github.com/RatulMaharaj/pocket-monitor/releases), open it and drag Pocket Monitor into Applications. It needs macOS 14 or later.
+Download the latest `PocketMonitor-x.y.z.dmg` or `.zip` from the [releases page](https://github.com/RatulMaharaj/pocket-monitor/releases), open it and drag Pocket Monitor into Applications. It needs macOS 14 or later.
 
 The app has to live in `/Applications`. macOS refuses to install a camera extension from an app that is running from Downloads or from the disk image, so the virtual camera only works from there.
 
