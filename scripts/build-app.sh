@@ -23,9 +23,71 @@ pnpm build >/dev/null
 echo "▶ Generating the Xcode project…"
 xcodegen generate --quiet
 
-VERSION="$(python3 -c "import json;print(json.load(open('$ROOT/package.json'))['version'])")"
+VERSION="${POCKET_VERSION:-$(python3 -c "import json;print(json.load(open('$ROOT/package.json'))['version'])")}"
+# macOS only replaces an installed camera extension when this number goes up.
+BUILD_NUMBER="${POCKET_BUILD_NUMBER:-1}"
 BUILT="$DERIVED/Build/Products/$CONFIGURATION/PocketMonitor.app"
 fail() { grep -E "(^|: )error:|BUILD FAILED" "$ROOT/build/xcodebuild.log" | head -40; echo "✗ Build failed (full log: build/xcodebuild.log)"; exit 1; }
+
+# A build to hand to other people: signed with a Developer ID certificate and
+# carrying the virtual camera. POCKET_PROFILE is the Developer ID provisioning
+# profile for com.ratulmaharaj.pocketmonitor (it is what allows the app to install
+# the camera), and POCKET_SIGN_ID names the Developer ID Application certificate.
+# The result still has to be notarised before macOS will open it elsewhere.
+if [[ -n "${POCKET_PROFILE:-}" ]]; then
+    [[ -f "$POCKET_PROFILE" ]] || { echo "✗ POCKET_PROFILE is not a file: $POCKET_PROFILE"; exit 1; }
+    SIGN_ID="${POCKET_SIGN_ID:-$(security find-identity -v -p codesigning 2>/dev/null | awk '/Developer ID Application/ {print $2; exit}')}"
+    [[ -n "$SIGN_ID" ]] || { echo "✗ No Developer ID Application certificate in the keychain."; exit 1; }
+    WORK="$(mktemp -d)"
+    security cms -D -i "$POCKET_PROFILE" > "$WORK/profile.plist" 2>/dev/null
+    TEAM="$(plutil -extract TeamIdentifier.0 raw -o - "$WORK/profile.plist")"
+    BUNDLE_ID="com.ratulmaharaj.pocketmonitor"
+
+    echo "▶ Building ($CONFIGURATION) for distribution, with the virtual camera…"
+    xcodebuild \
+        -project "$ROOT/PocketMonitor.xcodeproj" -scheme PocketMonitor -configuration "$CONFIGURATION" \
+        -derivedDataPath "$DERIVED" \
+        ENABLE_DEBUG_DYLIB=NO MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+        DEVELOPMENT_TEAM="$TEAM" CODE_SIGNING_ALLOWED=NO \
+        build > "$ROOT/build/xcodebuild.log" 2>&1 || fail
+    rm -rf "$APP"
+    cp -R "$BUILT" "$APP"
+
+    # The camera's service name carries the team's prefix. Xcode fills it in when it
+    # signs; this build is signed below instead, so set it here.
+    EXT="$APP/Contents/Library/SystemExtensions/$BUNDLE_ID.camera.systemextension"
+    /usr/libexec/PlistBuddy -c "Set :CMIOExtension:CMIOExtensionMachServiceName $TEAM.$BUNDLE_ID.camera" "$EXT/Contents/Info.plist"
+
+    cat > "$WORK/camera.entitlements" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+    <key>com.apple.security.app-sandbox</key><true/>
+    <key>com.apple.security.application-groups</key><array><string>$TEAM.$BUNDLE_ID</string></array>
+</dict></plist>
+PLIST
+    cat > "$WORK/app.entitlements" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+    <key>com.apple.application-identifier</key><string>$TEAM.$BUNDLE_ID</string>
+    <key>com.apple.developer.team-identifier</key><string>$TEAM</string>
+    <key>com.apple.developer.system-extension.install</key><true/>
+    <key>com.apple.security.device.camera</key><true/>
+    <key>com.apple.security.device.audio-input</key><true/>
+</dict></plist>
+PLIST
+    cp "$POCKET_PROFILE" "$APP/Contents/embedded.provisionprofile"
+    # Inside out: the helper, the camera extension, then the app around them.
+    FLAGS=(--force --options runtime --timestamp --sign "$SIGN_ID")
+    codesign "${FLAGS[@]}" "$APP/Contents/MacOS/gimbal"
+    codesign "${FLAGS[@]}" --entitlements "$WORK/camera.entitlements" "$EXT"
+    codesign "${FLAGS[@]}" --entitlements "$WORK/app.entitlements" "$APP"
+    rm -rf "$WORK"
+    codesign --verify --deep --strict "$APP"
+    echo "✓ Built $APP (version $VERSION, build $BUILD_NUMBER), ready to notarise"
+    exit 0
+fi
 
 # The virtual camera is a system extension, which macOS only loads from a build
 # signed by an Apple developer team with a provisioning profile. POCKET_TEAM_ID
@@ -41,7 +103,7 @@ if [[ -n "$TEAM" ]]; then
     xcodebuild \
         -project "$ROOT/PocketMonitor.xcodeproj" -scheme PocketMonitor -configuration "$CONFIGURATION" \
         -derivedDataPath "$DERIVED" -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
-        ENABLE_DEBUG_DYLIB=NO MARKETING_VERSION="$VERSION" \
+        ENABLE_DEBUG_DYLIB=NO MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
         CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_IDENTITY="Apple Development" \
         POCKET_ENTITLEMENTS=PocketMonitor-Camera \
         build > "$ROOT/build/xcodebuild.log" 2>&1 || {
@@ -63,7 +125,7 @@ else
     xcodebuild \
         -project "$ROOT/PocketMonitor.xcodeproj" -scheme PocketMonitor -configuration "$CONFIGURATION" \
         -derivedDataPath "$DERIVED" \
-        ENABLE_DEBUG_DYLIB=NO MARKETING_VERSION="$VERSION" CODE_SIGNING_ALLOWED=NO \
+        ENABLE_DEBUG_DYLIB=NO MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" CODE_SIGNING_ALLOWED=NO \
         build > "$ROOT/build/xcodebuild.log" 2>&1 || fail
     rm -rf "$APP"
     cp -R "$BUILT" "$APP"
