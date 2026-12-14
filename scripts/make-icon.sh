@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds Resources/AppIcon.icns from the menu bar glyph.
+# Builds Resources/AppIcon.icns from the drawing in make-icon.swift.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-swift "$ROOT/scripts/make-icon.swift" "$ROOT/Resources/Assets.xcassets/MenuBarIcon.imageset/MenuBarIcon.svg" "$ROOT/Resources/AppIcon.png"
+swift "$ROOT/scripts/make-icon.swift" "$ROOT/Resources/AppIcon.png"
 SET="$TMP/AppIcon.iconset"
 mkdir "$SET"
 for s in 16 32 128 256 512; do

@@ -45,6 +45,8 @@ final class MonitorWindowController: NSWindowController, NSWindowDelegate, NSToo
     private let port: UInt16
     private var selfTest: SelfTest?
     private var clicks: Any?
+    private var awake: NSObjectProtocol?
+    private var frameClock: Timer?
 
     init(port: UInt16) {
         self.port = port
@@ -72,6 +74,17 @@ final class MonitorWindowController: NSWindowController, NSWindowDelegate, NSToo
         toolbar.centeredItemIdentifiers = [Self.titleItem]
         window.toolbar = toolbar
         window.toolbarStyle = .unified
+        // Ask the page for a virtual camera frame 30 times a second. Driving it from
+        // here keeps the pace when the window is hidden, where page timers are slowed.
+        let clock = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
+            guard let self, self.keepsRunning() else { return }
+            self.web?.evaluateJavaScript("window.__vcamTick && void window.__vcamTick()", completionHandler: nil)
+        }
+        RunLoop.main.add(clock, forMode: .common)
+        frameClock = clock
+        // macOS would otherwise slow a background app down (App Nap).
+        awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
+                                                      reason: "Showing the camera and feeding the virtual camera")
         // Double-clicking the header fills the screen with the window, and again puts it back.
         clicks = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
             guard let window = self?.window, event.window === window, event.clickCount == 2,
@@ -88,6 +101,9 @@ final class MonitorWindowController: NSWindowController, NSWindowDelegate, NSToo
         let config = WKWebViewConfiguration()
         config.mediaTypesRequiringUserActionForPlayback = []
         config.preferences.isElementFullscreenEnabled = true
+        // Keep the page running at full speed when the window is covered or minimised,
+        // so the virtual camera and a recording carry on behind other apps.
+        config.preferences.inactiveSchedulingPolicy = .none
         // Tells the interface it is inside the app, and collects errors for diagnosis.
         config.userContentController.addUserScript(WKUserScript(source: """
             window.pocketNative = true;
@@ -119,9 +135,28 @@ final class MonitorWindowController: NSWindowController, NSWindowDelegate, NSToo
         if fullScreen != window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
     }
 
+    /// True while something still needs the picture with the window shut: the virtual camera.
+    var keepsRunning: () -> Bool = { false }
+    /// Called when the window is put away with the page left running.
+    var onHide: (() -> Void)?
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        guard keepsRunning() else { return true }
+        // Other apps are still watching the virtual camera: put the window away and
+        // leave the page running behind it.
+        if sender.styleMask.contains(.fullScreen) { sender.toggleFullScreen(nil) }
+        sender.orderOut(nil)
+        onHide?()
+        return false
+    }
+
     func windowWillClose(_ notification: Notification) {
         // Dropping the page releases the camera and microphone.
         selfTest = nil
+        frameClock?.invalidate()
+        frameClock = nil
+        if let awake { ProcessInfo.processInfo.endActivity(awake) }
+        awake = nil
         if let clicks { NSEvent.removeMonitor(clicks) }
         clicks = nil
         web.configuration.userContentController.removeScriptMessageHandler(forName: "pocket")

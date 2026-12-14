@@ -1,3 +1,4 @@
+import Combine
 import AppKit
 import SwiftUI
 
@@ -56,11 +57,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     private let api = Api()
     let camera = VirtualCamera()
     private var server: LocalServer?
+    private var cameraWatch: AnyCancellable?
+    /// The window was closed by hand while the virtual camera kept the page running.
+    private var putAway = false
     private var monitor: MonitorWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let server = LocalServer { [api] request, reply in api.handle(request, reply: reply) }
         api.camera = camera
+        // With the window put away and the virtual camera switched off, nothing needs
+        // the picture any more: close the page so the camera is released.
+        cameraWatch = camera.$status.receive(on: DispatchQueue.main).sink { [weak self] status in
+            guard let self, self.putAway, status != .on, let window = self.monitor?.window else { return }
+            self.putAway = false
+            window.close()
+        }
         if server.start(preferred: 8378) {
             api.port = server.port
             self.server = server
@@ -102,9 +113,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
                 self?.monitorOpen = false
                 NSApp.setActivationPolicy(.accessory) // back to the menu bar only
             }
+            controller.keepsRunning = { [weak self] in self?.camera.status == .on }
+            controller.onHide = { [weak self] in
+                self?.putAway = true
+                self?.monitorOpen = false
+                NSApp.setActivationPolicy(.accessory)
+            }
             monitor = controller
-            monitorOpen = true
         }
+        monitorOpen = true
+        putAway = false
         NSApp.setActivationPolicy(.regular) // a Dock icon and menus while the window is up
         NSApp.activate(ignoringOtherApps: true)
         monitor?.show(fullScreen: fullScreen)

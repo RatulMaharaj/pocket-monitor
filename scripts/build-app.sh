@@ -40,7 +40,7 @@ if [[ -n "$TEAM" ]]; then
     echo "▶ Building ($CONFIGURATION), signed by your developer team, with the virtual camera…"
     xcodebuild \
         -project "$ROOT/PocketMonitor.xcodeproj" -scheme PocketMonitor -configuration "$CONFIGURATION" \
-        -derivedDataPath "$DERIVED" -allowProvisioningUpdates \
+        -derivedDataPath "$DERIVED" -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
         ENABLE_DEBUG_DYLIB=NO MARKETING_VERSION="$VERSION" \
         CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_IDENTITY="Apple Development" \
         POCKET_ENTITLEMENTS=PocketMonitor-Camera \

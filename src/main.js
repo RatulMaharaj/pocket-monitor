@@ -60,7 +60,7 @@ async function open(deviceId) {
 }
 
 async function listDevices() {
-  const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+  const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput' && !/^Pocket Monitor\b/.test(d.label));
   deviceSel.innerHTML = '';
   cams.forEach((d, i) => {
     const o = document.createElement('option');
@@ -84,7 +84,9 @@ async function start() {
     const current = stream.getVideoTracks()[0].getSettings().deviceId;
     const remembered = cams.find((d) => d.deviceId === state.deviceId);
     const external = cams.find((d) => isExternal(d.label));
-    const want = (remembered || external || { deviceId: current }).deviceId;
+    // Never settle on a camera that is not in the list: that would be the app's own virtual camera.
+    const fallback = cams.find((d) => d.deviceId === current) || cams[0] || { deviceId: current };
+    const want = (remembered || external || fallback).deviceId;
     if (want && want !== current) await open(want);
     if (!stream) return;
     deviceSel.value = stream.getVideoTracks()[0].getSettings().deviceId || want;
@@ -1180,8 +1182,8 @@ function renderPrompter() {
   $('btnPrompter').setAttribute('aria-pressed', state.prompter);
   $('pFollow').setAttribute('aria-pressed', state.follow);
   $('pPlay').textContent = prompt.playing ? 'Pause' : 'Start';
-  $('pSpeed').textContent = Math.round(state.pspeed / 10);
-  for (const id of ['pSlower', 'pFaster']) $(id).disabled = state.follow;
+  $('pSpeed').value = state.pspeed;
+  $('pSpeed').disabled = state.follow;
   promptText.style.fontSize = state.psize + 'px';
   if (state.prompter) placePrompt();
 }
@@ -1200,8 +1202,8 @@ function editScript() {
 
 $('pPlay').addEventListener('click', () => promptPlay(!prompt.playing));
 $('pRestart').addEventListener('click', promptRestart);
-$('pSlower').addEventListener('click', () => { state.pspeed = Math.max(10, state.pspeed - 10); render(); });
-$('pFaster').addEventListener('click', () => { state.pspeed = Math.min(200, state.pspeed + 10); render(); });
+// Scroll speed, in pixels a second, set by the slider.
+$('pSpeed').addEventListener('input', () => { state.pspeed = Number($('pSpeed').value); save(); });
 $('pSmaller').addEventListener('click', () => { state.psize = Math.max(18, state.psize - 4); render(); });
 $('pBigger').addEventListener('click', () => { state.psize = Math.min(90, state.psize + 4); render(); });
 $('pFollow').addEventListener('click', () => {
@@ -1275,7 +1277,9 @@ if (window.pocketNative) {
   });
   pollVcam();
   setInterval(pollVcam, 1500);
-  setInterval(sendVcamFrame, 1000 / 30);
+  // The app calls this 30 times a second. A timer in the page would be slowed
+  // down by WebKit whenever the window is hidden or closed.
+  window.__vcamTick = sendVcamFrame;
 }
 
 // ---- Gimbal and zoom ---------------------------------------------------
